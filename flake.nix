@@ -14,6 +14,13 @@
 
       mkRunnerImage = { pkgs, version, channelName }:
         let
+          # Uploads a job's new store paths to the yeradon golden store.
+          goldenPush = pkgs.writeShellApplication {
+            name = "golden-push";
+            runtimeInputs = with pkgs; [ nix jq coreutils findutils gnugrep ];
+            text = builtins.readFile ./golden-push.sh;
+          };
+
           # Packages included in the image
           imagePackages = with pkgs; [
             # Shell essentials
@@ -52,6 +59,9 @@
             # util-linux: unshare/mount, needed to verify the nix build sandbox
             util-linux
 
+            # golden-push: end-of-job upload to the golden nix store
+            goldenPush
+
             # glibc and stdc++ for dynamically linked binaries (like GHA's node)
             glibc
             stdenv.cc.cc.lib
@@ -66,8 +76,24 @@
             pkgs.stdenv.cc.cc.lib
             pkgs.zlib
           ];
+          # Every store path the image carries (contents, the libs linked in
+          # extraCommands, NIX_PATH). The golden nix store needs exactly this
+          # closure: CI jobs mount a clone of it over /nix, hiding the image's
+          # own store. Exposed as packages.<system>.roots-<version>.
+          roots = pkgs.writeText "nixos-ci-image-roots-${version}"
+            (pkgs.lib.concatMapStringsSep "\n" toString (imagePackages ++ [
+              pkgs.dockerTools.binSh
+              pkgs.dockerTools.usrBinEnv
+              pkgs.dockerTools.caCertificates
+              pkgs.dockerTools.fakeNss
+              pkgs.nix-ld
+              pkgs.stdenv.cc.cc.lib
+              pkgs.zlib
+              pkgs.glibc
+              pkgs.path
+            ]));
         in
-        pkgs.dockerTools.buildLayeredImage {
+        (pkgs.dockerTools.buildLayeredImage {
           name = "nixos-ci-image";
           tag = version;
 
@@ -157,7 +183,7 @@
               "/tmp" = { };
             };
           };
-        };
+        }) // { inherit roots; };
     in
     {
       packages = forAllSystems (system: {
@@ -176,6 +202,10 @@
           version = "unstable";
           channelName = "nixos-unstable";
         };
+
+        "roots-25.11" = self.packages.${system}."25.11".roots;
+        "roots-26.05" = self.packages.${system}."26.05".roots;
+        "roots-unstable" = self.packages.${system}."unstable".roots;
 
         # Aliases
         old-stable = self.packages.${system}."25.11";
