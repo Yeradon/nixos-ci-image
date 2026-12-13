@@ -46,6 +46,12 @@
             # Compression (zstd required by actions/cache)
             zstd
 
+            # jq: JSON handling in workflow steps (GitHub API calls, nix --json)
+            jq
+
+            # util-linux: unshare/mount, needed to verify the nix build sandbox
+            util-linux
+
             # glibc and stdc++ for dynamically linked binaries (like GHA's node)
             glibc
             stdenv.cc.cc.lib
@@ -64,6 +70,12 @@
         pkgs.dockerTools.buildLayeredImage {
           name = "nixos-ci-image";
           tag = version;
+
+          # Register every store path in the image's nix database. Without it the
+          # image's /nix/store is invisible to nix (an empty db), so the CI golden
+          # store refresher could not `nix copy` the image closure into the shared
+          # store that jobs mount over /nix.
+          includeNixDB = true;
 
           contents = imagePackages ++ [
             pkgs.dockerTools.binSh

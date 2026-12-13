@@ -8,8 +8,8 @@ Provides the bare-bones environment CI jobs need to check out repositories and r
 
 | Category | Packages |
 |---|---|
-| Shell | `bash`, `coreutils`, `gnugrep`, `gnused`, `gawk`, `findutils`, `gnutar`, `gzip`, `xz`, `zstd`, `which` |
-| Networking | `curl`, `cacert`, `openssh` |
+| Shell | `bash`, `coreutils`, `util-linux`, `gnugrep`, `gnused`, `gawk`, `findutils`, `gnutar`, `gzip`, `xz`, `zstd`, `which` |
+| Networking | `curl`, `cacert`, `openssh`, `jq` |
 | Git | `git`, `git-lfs` |
 | Nix | `nix` (flakes & nix-command enabled) |
 | Node.js | `nodejs` (required by JS-based GitHub Actions) |
