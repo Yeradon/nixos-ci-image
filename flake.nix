@@ -79,7 +79,7 @@
           # Every store path the image carries (contents, the libs linked in
           # extraCommands, NIX_PATH). The golden nix store needs exactly this
           # closure: CI jobs mount a clone of it over /nix, hiding the image's
-          # own store. Exposed as packages.<system>.roots-<version>.
+          # own store. Exposed as packages.<system>.roots-<channel>.
           roots = pkgs.writeText "nixos-ci-image-roots-${version}"
             (pkgs.lib.concatMapStringsSep "\n" toString (imagePackages ++ [
               pkgs.dockerTools.binSh
@@ -203,9 +203,11 @@
           channelName = "nixos-unstable";
         };
 
-        "roots-25.11" = self.packages.${system}."25.11".roots;
-        "roots-26.05" = self.packages.${system}."26.05".roots;
-        "roots-unstable" = self.packages.${system}."unstable".roots;
+        # Channel-named (not version-named) so the yearly channel shift in
+        # .github/scripts/update-channels.sh never has to touch them.
+        roots-stable = self.packages.${system}.stable.roots;
+        roots-old-stable = self.packages.${system}.old-stable.roots;
+        roots-unstable = self.packages.${system}.unstable.roots;
 
         # Aliases
         old-stable = self.packages.${system}."25.11";
