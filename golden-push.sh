@@ -35,7 +35,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # Paths registered since this container started (its PID 1).
-started=$(stat -c %Y /proc/1)
+# Not `stat /proc/1`: procfs creates that inode lazily, so its mtime is when
+# something first looked at it (often golden-push itself), which dropped
+# most of the job's paths. Field 22 of /proc/1/stat is the start time in
+# clock ticks since boot (field 20 once "pid (comm) " is cut off, since comm
+# may contain spaces). Minus 2 minutes of margin: paths that were already in
+# golden are skipped by `nix copy`, so signing a few extra is harmless.
+boot=$(awk '/^btime/ {print $2}' /proc/stat)
+ticks=$(sed 's/^.*) //' /proc/1/stat | awk '{print $20}')
+started=$(( boot + ticks / $(getconf CLK_TCK 2>/dev/null || echo 100) - 120 ))
 nix path-info --all --json \
   | jq -r --argjson t "$started" '
       (if type == "array" then .[] | {path, registrationTime}
