@@ -23,15 +23,15 @@ jobs:
       matrix:
         include:
           - target: "stable"
+            version: "26.11"
+            channel: "nixos-26.11"
+            input: "nixpkgs-stable"
+            tags: "26.11 stable latest nixos-26.11"
+          - target: "old-stable"
             version: "26.05"
             channel: "nixos-26.05"
-            input: "nixpkgs-stable"
-            tags: "26.05 stable latest nixos-26.05"
-          - target: "old-stable"
-            version: "25.11"
-            channel: "nixos-25.11"
             input: "nixpkgs-old"
-            tags: "25.11 old-stable nixos-25.11"
+            tags: "26.05 old-stable nixos-26.05"
           - target: "unstable"
             version: "unstable"
             channel: "nixos-unstable"
@@ -82,7 +82,7 @@ jobs:
               "docker://${DEST}:${tag}"
           done
 
-          # Push pinned git commit rev tag (e.g. 26.05-21a67dc4)
+          # Push pinned git commit rev tag (e.g. 26.11-21a67dc4)
           if [ -n "${{ steps.nixpkgs.outputs.rev }}" ]; then
             nix shell nixpkgs#skopeo -c skopeo copy \
               --insecure-policy \

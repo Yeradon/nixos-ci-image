@@ -2,8 +2,8 @@
   description = "Minimal NixOS-based OCI image for GitHub Actions self-hosted runners (Kubernetes mode)";
 
   inputs = {
-    nixpkgs-old.url = "github:NixOS/nixpkgs/nixos-25.11";
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-old.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
@@ -149,15 +149,15 @@
     in
     {
       packages = forAllSystems (system: {
-        "25.11" = mkRunnerImage {
-          pkgs = nixpkgs-old.legacyPackages.${system};
-          version = "25.11";
-          channelName = "nixos-25.11";
-        };
         "26.05" = mkRunnerImage {
-          pkgs = nixpkgs-stable.legacyPackages.${system};
+          pkgs = nixpkgs-old.legacyPackages.${system};
           version = "26.05";
           channelName = "nixos-26.05";
+        };
+        "26.11" = mkRunnerImage {
+          pkgs = nixpkgs-stable.legacyPackages.${system};
+          version = "26.11";
+          channelName = "nixos-26.11";
         };
         "unstable" = mkRunnerImage {
           pkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -166,9 +166,9 @@
         };
 
         # Aliases
-        old-stable = self.packages.${system}."25.11";
-        stable = self.packages.${system}."26.05";
-        default = self.packages.${system}."26.05";
+        old-stable = self.packages.${system}."26.05";
+        stable = self.packages.${system}."26.11";
+        default = self.packages.${system}."26.11";
       });
     };
 }

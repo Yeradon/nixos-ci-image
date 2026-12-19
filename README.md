@@ -20,8 +20,8 @@ Images are built and pushed to GitHub Container Registry (`ghcr.io/yeradon/nixos
 
 | Stream | Description | Available Tags |
 |---|---|---|
-| **Current Stable** | Latest official NixOS release | `:latest`, `:stable`, `:26.05`, `:nixos-26.05`, `:26.05-<rev>` |
-| **Old Stable** | Previous supported NixOS release | `:old-stable`, `:25.11`, `:nixos-25.11`, `:25.11-<rev>` |
+| **Current Stable** | Latest official NixOS release | `:latest`, `:stable`, `:26.11`, `:nixos-26.11`, `:26.11-<rev>` |
+| **Old Stable** | Previous supported NixOS release | `:old-stable`, `:26.05`, `:nixos-26.05`, `:26.05-<rev>` |
 | **Unstable** | Rolling bleeding-edge packages | `:unstable`, `:nixos-unstable`, `:unstable-<rev>` |
 
 ## Usage
@@ -33,7 +33,7 @@ jobs:
   build:
     runs-on: self-hosted
     container:
-      image: ghcr.io/yeradon/nixos-ci-image:latest # Or :stable, :26.05, :old-stable, :unstable
+      image: ghcr.io/yeradon/nixos-ci-image:latest # Or :stable, :26.11, :old-stable, :unstable
     steps:
       - uses: actions/checkout@v4
       - run: nix build
@@ -46,8 +46,8 @@ jobs:
 nix build
 
 # Or build a specific channel
+nix build .#26.11
 nix build .#26.05
-nix build .#25.11
 nix build .#unstable
 
 # Inspect the result
@@ -62,7 +62,7 @@ docker run --rm nixos-ci-image:latest nix --version
 
 ### 1. Build & Push (`build.yml`)
 - **Trigger**: Push to `main`, PRs, or manual dispatch.
-- **Matrix**: Concurrently builds each stream (`26.05`, `25.11`, `unstable`) and pushes their respective tags and pinned commit revision tags to `ghcr.io`.
+- **Matrix**: Concurrently builds each stream (`26.11`, `26.05`, `unstable`) and pushes their respective tags and pinned commit revision tags to `ghcr.io`.
 
 ### 2. Auto-Update Channels & Dependencies (`update-flake.yml`)
 - **Trigger**: Every Monday at 04:00 UTC, or manually via `workflow_dispatch`.
