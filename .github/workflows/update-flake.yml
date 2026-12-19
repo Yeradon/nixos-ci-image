@@ -29,6 +29,13 @@ jobs:
         run: |
           ./.github/scripts/update-channels.sh
 
+      # PRs opened with GITHUB_TOKEN do not trigger other workflows, so
+      # build.yml never checks them. Build every channel here instead, so a
+      # broken update (e.g. a bad channel shift) fails this run and opens no PR.
+      - name: Build all channels
+        if: steps.update.outputs.has_changes == 'true'
+        run: nix build .#stable .#old-stable .#unstable --no-link --print-build-logs
+
       - name: Create Pull Request for new NixOS stable release
         if: steps.update.outputs.has_changes == 'true' && steps.update.outputs.new_release == 'true'
         uses: peter-evans/create-pull-request@v6

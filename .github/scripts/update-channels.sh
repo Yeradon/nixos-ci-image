@@ -8,10 +8,8 @@ mapfile -t STABLE_VERSIONS <<< "$BRANCHES"
 NUM_STABLE=${#STABLE_VERSIONS[@]}
 
 LATEST_STABLE="${STABLE_VERSIONS[NUM_STABLE-1]}"
-OLD_STABLE="${STABLE_VERSIONS[NUM_STABLE-2]}"
 
 echo "Upstream latest stable: ${LATEST_STABLE}"
-echo "Upstream old stable:    ${OLD_STABLE}"
 
 CURRENT_STABLE=$(grep -oP 'nixpkgs-stable\.url = "github:NixOS/nixpkgs/nixos-\K[0-9.]+' flake.nix)
 CURRENT_OLD=$(grep -oP 'nixpkgs-old\.url = "github:NixOS/nixpkgs/nixos-\K[0-9.]+' flake.nix)
@@ -21,37 +19,34 @@ echo "Currently configured old stable: ${CURRENT_OLD}"
 
 NEW_RELEASE="false"
 
+# Rename versions in a file: old stable -> current stable, current stable ->
+# latest stable. Done through placeholders: renaming in place makes the
+# first step's result collide with the second (old -> 26.05 then every
+# 26.05 -> 26.11 turned both entries into "26.11").
+shift_versions() {
+  local file=$1
+  local old_re=${CURRENT_OLD//./\\.} stable_re=${CURRENT_STABLE//./\\.}
+  sed -i -E \
+    -e "s/(^|[^0-9.])${old_re}([^0-9]|$)/\1@OLD@\2/g" \
+    -e "s/(^|[^0-9.])${stable_re}([^0-9]|$)/\1@STABLE@\2/g" \
+    "$file"
+  sed -i -e "s/@OLD@/${CURRENT_STABLE}/g" -e "s/@STABLE@/${LATEST_STABLE}/g" "$file"
+}
+
 if [ "${LATEST_STABLE}" != "${CURRENT_STABLE}" ]; then
-  echo "New NixOS release detected! Upgrading: ${CURRENT_STABLE} -> ${LATEST_STABLE} (old: ${CURRENT_STABLE})"
+  echo "New NixOS release detected! Upgrading: stable ${CURRENT_STABLE} -> ${LATEST_STABLE}, old stable ${CURRENT_OLD} -> ${CURRENT_STABLE}"
   NEW_RELEASE="true"
-
-  # 1. Update flake.nix inputs and package definitions
-  sed -i "s|github:NixOS/nixpkgs/nixos-${CURRENT_OLD}|github:NixOS/nixpkgs/nixos-${CURRENT_STABLE}|g" flake.nix
-  sed -i "s|github:NixOS/nixpkgs/nixos-${CURRENT_STABLE}|github:NixOS/nixpkgs/nixos-${LATEST_STABLE}|g" flake.nix
-  sed -i "s|\"${CURRENT_OLD}\" =|\"${CURRENT_STABLE}\" =|g" flake.nix
-  sed -i "s|\"${CURRENT_STABLE}\" =|\"${LATEST_STABLE}\" =|g" flake.nix
-  sed -i "s|version = \"${CURRENT_OLD}\"|version = \"${CURRENT_STABLE}\"|g" flake.nix
-  sed -i "s|version = \"${CURRENT_STABLE}\"|version = \"${LATEST_STABLE}\"|g" flake.nix
-  sed -i "s|channelName = \"nixos-${CURRENT_OLD}\"|channelName = \"nixos-${CURRENT_STABLE}\"|g" flake.nix
-  sed -i "s|channelName = \"nixos-${CURRENT_STABLE}\"|channelName = \"nixos-${LATEST_STABLE}\"|g" flake.nix
-  sed -i "s|old-stable = self.packages.\${system}.\"${CURRENT_OLD}\"|old-stable = self.packages.\${system}.\"${CURRENT_STABLE}\"|g" flake.nix
-  sed -i "s|stable = self.packages.\${system}.\"${CURRENT_STABLE}\"|stable = self.packages.\${system}.\"${LATEST_STABLE}\"|g" flake.nix
-  sed -i "s|default = self.packages.\${system}.\"${CURRENT_STABLE}\"|default = self.packages.\${system}.\"${LATEST_STABLE}\"|g" flake.nix
-
-  # 2. Update .github/workflows/build.yml matrix
-  # Shift old-stable to previous stable
-  sed -i "s|version: \"${CURRENT_OLD}\"|version: \"${CURRENT_STABLE}\"|g" .github/workflows/build.yml
-  sed -i "s|channel: \"nixos-${CURRENT_OLD}\"|channel: \"nixos-${CURRENT_STABLE}\"|g" .github/workflows/build.yml
-  sed -i "s|tags: \"${CURRENT_OLD} old-stable nixos-${CURRENT_OLD}\"|tags: \"${CURRENT_STABLE} old-stable nixos-${CURRENT_STABLE}\"|g" .github/workflows/build.yml
-
-  # Set stable to new latest stable
-  sed -i "s|version: \"${CURRENT_STABLE}\"|version: \"${LATEST_STABLE}\"|g" .github/workflows/build.yml
-  sed -i "s|channel: \"nixos-${CURRENT_STABLE}\"|channel: \"nixos-${LATEST_STABLE}\"|g" .github/workflows/build.yml
-  sed -i "s|tags: \"${CURRENT_STABLE} stable latest nixos-${CURRENT_STABLE}\"|tags: \"${LATEST_STABLE} stable latest nixos-${LATEST_STABLE}\"|g" .github/workflows/build.yml
-
-  # 3. Update README.md
-  sed -i "s|${CURRENT_STABLE}|${LATEST_STABLE}|g" README.md
-  sed -i "s|${CURRENT_OLD}|${CURRENT_STABLE}|g" README.md
+  for f in flake.nix .github/workflows/build.yml README.md; do
+    shift_versions "$f"
+  done
+  # Sanity: every version must appear exactly where expected, no duplicates.
+  for v in "${CURRENT_STABLE}" "${LATEST_STABLE}"; do
+    n=$(grep -c "\"${v}\" = mkRunnerImage" flake.nix || true)
+    [ "$n" = 1 ] || { echo "error: \"${v}\" defined ${n} times in flake.nix after the shift" >&2; exit 1; }
+  done
+  if grep -q "nixos-${CURRENT_OLD}\b" flake.nix .github/workflows/build.yml; then
+    echo "error: ${CURRENT_OLD} still referenced after the shift" >&2; exit 1
+  fi
 fi
 
 echo "Running nix flake update..."
@@ -69,8 +64,10 @@ echo "  latest_stable: ${LATEST_STABLE}"
 echo "  old_stable:    ${CURRENT_STABLE}"
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
-  echo "has_changes=${HAS_CHANGES}" >> "$GITHUB_OUTPUT"
-  echo "new_release=${NEW_RELEASE}" >> "$GITHUB_OUTPUT"
-  echo "latest_stable=${LATEST_STABLE}" >> "$GITHUB_OUTPUT"
-  echo "old_stable=${CURRENT_STABLE}" >> "$GITHUB_OUTPUT"
+  {
+    echo "has_changes=${HAS_CHANGES}"
+    echo "new_release=${NEW_RELEASE}"
+    echo "latest_stable=${LATEST_STABLE}"
+    echo "old_stable=${CURRENT_STABLE}"
+  } >> "$GITHUB_OUTPUT"
 fi
