@@ -14,6 +14,29 @@
 
       mkRunnerImage = { pkgs, version, channelName }:
         let
+          # /etc/passwd, /etc/group and nsswitch.conf like dockerTools.fakeNss,
+          # but with root's home at /root, matching HOME. OpenSSH takes ~ from
+          # passwd, not from $HOME: with fakeNss (/var/empty) a job's
+          # ~/.ssh/known_hosts and ~/.ssh/config were ignored ("Host key
+          # verification failed").
+          nss = pkgs.symlinkJoin {
+            name = "nss";
+            paths = [
+              (pkgs.writeTextDir "etc/passwd" ''
+                root:x:0:0:root user:/root:/bin/sh
+                nobody:x:65534:65534:nobody:/var/empty:/bin/sh
+              '')
+              (pkgs.writeTextDir "etc/group" ''
+                root:x:0:
+                nobody:x:65534:
+              '')
+              (pkgs.writeTextDir "etc/nsswitch.conf" ''
+                hosts: files dns
+              '')
+              (pkgs.runCommand "var-empty" { } "mkdir -p $out/var/empty")
+            ];
+          };
+
           # Packages included in the image
           imagePackages = with pkgs; [
             # Shell essentials
@@ -69,7 +92,7 @@
             pkgs.dockerTools.binSh
             pkgs.dockerTools.usrBinEnv
             pkgs.dockerTools.caCertificates
-            pkgs.dockerTools.fakeNss
+            nss
             pkgs.nix-ld
           ];
 
